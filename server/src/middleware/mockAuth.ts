@@ -5,8 +5,11 @@ export interface AuthedRequest extends Request {
 }
 
 export function mockAuth(req: AuthedRequest, _res: Response, next: NextFunction) {
-  const header = req.header('authorization') || '';
+  const header = req.headers.authorization || '';
   const token = header.replace(/^Bearer\s+/i, '');
-  req.userId = token.startsWith('mock-') ? token.slice(5) : req.header('x-user-id') || 'user_me';
+  const headerUserId = Array.isArray(req.headers['x-user-id'])
+    ? req.headers['x-user-id'][0]
+    : req.headers['x-user-id'];
+  req.userId = token.startsWith('mock-') ? token.slice(5) : headerUserId || 'user_me';
   next();
 }
