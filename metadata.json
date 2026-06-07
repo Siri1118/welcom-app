@@ -1,0 +1,6 @@
+{
+  "name": "WEIcoME",
+  "description": "An AI-powered academic social mini-program for design conferences, illustrating the connection from ME to WE through mirror relationship maps.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
