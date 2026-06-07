@@ -17,6 +17,7 @@ import HomeTab from './HomeTab';
 import ConnectTab from './ConnectTab';
 import LiveTab from './LiveTab';
 import MeTab from './MeTab';
+import { DEFAULT_EVENT_ID, welcomeApi } from '../services/api';
 
 interface MiniProgramProps {
   participants: Participant[];
@@ -197,7 +198,7 @@ export default function MiniProgram({
     }));
   };
 
-  const handleCreatePost = () => {
+  const handleCreatePost = async () => {
     if (!newPostText.trim()) {
       onTriggerToast('💬 请先输入您想发表的内容', 'error');
       return;
@@ -207,25 +208,34 @@ export default function MiniProgram({
     const currentAuthorGradient = isPostingAnonymous ? 'from-slate-400 to-slate-500' : 'from-violet-500 to-indigo-600';
     const currentAuthorRole = isPostingAnonymous ? '学术隐士' : '青年设计师';
 
-    const newPost: ForumPost = {
-      id: `post_${Date.now()}`,
-      authorName: currentAuthorName,
-      authorGradient: currentAuthorGradient,
-      authorRole: currentAuthorRole,
-      content: newPostText,
-      category: newPostCategory,
-      likes: 0,
-      repliesList: [],
-      timestamp: '刚刚'
-    };
-
-    setForumPosts(prev => [newPost, ...prev]);
-    onAddLog(`【${currentAuthorName}】在交流大厅上架了新${newPostCategory === 'question' ? '提问' : '论点'}：${newPostText.substring(0, 30)}...`, 'join_cohort');
-    onTriggerToast('✨ 发表完成！您的观点已广播于学术脉冲大厅。', 'success');
-    
-    // Clear forms
-    setNewPostText('');
-    setIsPostingAnonymous(false);
+    try {
+      const newPost = await welcomeApi.createPost(DEFAULT_EVENT_ID, {
+        content: newPostText,
+        type: newPostCategory,
+        anonymous: isPostingAnonymous,
+      });
+      setForumPosts(prev => [newPost, ...prev]);
+      onAddLog(`【${currentAuthorName}】在交流大厅上架了新${newPostCategory === 'question' ? '提问' : '论点'}：${newPostText.substring(0, 30)}...`, 'join_cohort');
+      onTriggerToast('✨ 发表完成！您的观点已广播于学术脉冲大厅。', 'success');
+      setNewPostText('');
+      setIsPostingAnonymous(false);
+    } catch (error) {
+      const fallbackPost: ForumPost = {
+        id: `post_${Date.now()}`,
+        authorName: currentAuthorName,
+        authorGradient: currentAuthorGradient,
+        authorRole: currentAuthorRole,
+        content: newPostText,
+        category: newPostCategory,
+        likes: 0,
+        repliesList: [],
+        timestamp: '刚刚'
+      };
+      setForumPosts(prev => [fallbackPost, ...prev]);
+      onTriggerToast(`后端暂不可用，已先保存在本地演示列表：${error instanceof Error ? error.message : '未知错误'}`, 'error');
+      setNewPostText('');
+      setIsPostingAnonymous(false);
+    }
   };
 
   const handleCreateReply = (postId: string) => {

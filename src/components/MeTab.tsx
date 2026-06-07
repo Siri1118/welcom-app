@@ -197,9 +197,9 @@ export default function MeTab({
                     </div>
 
                     <div className="bg-slate-50/50 rounded-2xl p-2 border border-zinc-100 flex items-center justify-between text-[9px] font-mono mt-1">
-                      <span className="text-zinc-500">微信号: <strong className="text-zinc-850 font-bold">{p.wechatId}</strong></span>
+                      <span className="text-zinc-500">联系方式: <strong className="text-zinc-850 font-bold">{p.exchangeContact}</strong></span>
                       <button
-                        onClick={() => handleCopyWeID(p.name, p.wechatId)}
+                        onClick={() => handleCopyWeID(p.name, p.exchangeContact)}
                         className="p-1 px-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg text-[8px] flex items-center gap-0.5"
                       >
                         <Copy className="h-2.5 w-2.5" />

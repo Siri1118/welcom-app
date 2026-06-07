@@ -2,7 +2,13 @@ node_modules/
 build/
 dist/
 coverage/
+server/node_modules/
+server/dist/
+.env
+.env.local
+server/.env
 .DS_Store
 *.log
-.env*
+npm-debug.log*
 !.env.example
+!server/.env.example

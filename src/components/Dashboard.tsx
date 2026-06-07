@@ -10,6 +10,7 @@ import {
   Heart, Bookmark, ShieldCheck, RefreshCw, Send, CheckCircle2 
 } from 'lucide-react';
 import { Participant, PosterSection, ActivityLog } from '../types';
+import { DashboardStats } from '../services/api';
 
 interface DashboardProps {
   participants: Participant[];
@@ -21,6 +22,8 @@ interface DashboardProps {
   forumPosts?: any[];
   exhibitItems?: any[];
   resonanceCohorts?: any[];
+  dashboardStats?: DashboardStats | null;
+  apiError?: string | null;
 }
 
 export default function Dashboard({ 
@@ -32,46 +35,42 @@ export default function Dashboard({
   setHeatmapAreas,
   forumPosts = [],
   exhibitItems = [],
-  resonanceCohorts = []
+  resonanceCohorts = [],
+  dashboardStats,
+  apiError
 }: DashboardProps) {
   const [activeTab, setActiveTab] = useState<'overview' | 'participants' | 'agenda'>('overview');
   const [searchTerm, setSearchTerm] = useState('');
   const [simulatedPulse, setSimulatedPulse] = useState<string | null>(null);
 
   // Computed metrics
-  const totalSignedUp = 1240;
+  const totalSignedUp = dashboardStats?.overview.registeredCount ?? participants.length;
   const completedProfileCount = useMemo(() => {
-    return Math.floor(totalSignedUp * 0.94); // 94% profile completion
-  }, [totalSignedUp]);
+    return participants.length;
+  }, [participants.length]);
 
   const liveActives = useMemo(() => {
-    // base active count + proportional to how many active connections in demo to make it feel interconnected
-    const demoConnected = participants.filter(p => p.connectionStatus === 'connected').length;
-    return 642 + demoConnected * 31;
-  }, [participants]);
+    return dashboardStats?.overview.activeUserCount ?? participants.filter(p => p.connectionStatus !== 'none').length;
+  }, [dashboardStats, participants]);
 
   const connectionCount = useMemo(() => {
-    // Base standard connections + live ones triggered in our mock demo
-    const demoConnected = participants.filter(p => p.connectionStatus === 'connected').length;
-    return 324 + demoConnected * 4;
-  }, [participants]);
+    return dashboardStats?.overview.connectedCount ?? participants.filter(p => p.connectionStatus === 'connected').length;
+  }, [dashboardStats, participants]);
 
   const connectionConversionRate = useMemo(() => {
-    return ((connectionCount / liveActives) * 100).toFixed(1);
-  }, [connectionCount, liveActives]);
+    return dashboardStats?.overview.connectionConversionRate.toFixed(1) ?? (liveActives ? ((connectionCount / liveActives) * 100).toFixed(1) : '0.0');
+  }, [connectionCount, dashboardStats, liveActives]);
 
   // Distribution chart counts for directions
   const directionCounts = useMemo(() => {
-    const counts: { [key: string]: number } = {
-      '服务设计': 245,
-      '交互设计': 312,
-      'AI健康': 198,
-      '用户研究': 178,
-      '体验设计': 146,
-      '品牌设计': 88,
-    };
+    const counts: { [key: string]: number } = dashboardStats?.profileDistribution.designDirections ?? participants.reduce((acc, p) => {
+      p.designDirections.forEach((direction) => {
+        acc[direction] = (acc[direction] || 0) + 1;
+      });
+      return acc;
+    }, {} as Record<string, number>);
     return Object.entries(counts).map(([name, count]) => ({ name, count }));
-  }, []);
+  }, [dashboardStats, participants]);
 
   const totalDirectionCount = useMemo(() => {
     return directionCounts.reduce((acc, curr) => acc + curr.count, 0);
@@ -143,6 +142,11 @@ export default function Dashboard({
 
       {/* Main Container */}
       <div className="flex-1 overflow-y-auto p-8 no-scrollbar">
+        {apiError && (
+          <div className="mb-5 bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl px-4 py-3 text-xs">
+            后端数据暂不可用，当前看板显示本地兜底数据：{apiError}
+          </div>
+        )}
 
         {activeTab === 'overview' && (
           <div className="space-y-8">
@@ -158,7 +162,7 @@ export default function Dashboard({
                   <span className="text-2xl font-display font-medium text-zinc-900 mt-1 block font-bold">{totalSignedUp} <span className="text-xs text-zinc-400">人</span></span>
                 </div>
                 <div className="mt-4 pt-2 border-t border-slate-100 text-[10px] text-zinc-500">
-                  <span className="text-emerald-500 font-bold">100% </span> 绑定签到率
+                  <span className="text-emerald-500 font-bold">{dashboardStats?.overview.checkedInCount ?? participants.length} </span> 已签到
                 </div>
               </div>
 
@@ -168,7 +172,7 @@ export default function Dashboard({
                     <Award className="h-5 w-5 text-blue-600" />
                   </div>
                   <span className="text-zinc-400 block text-[10px] uppercase font-mono font-bold">画像完成率</span>
-                  <span className="text-2xl font-display font-medium text-zinc-900 mt-1 block font-bold">94.3<span className="text-xs text-zinc-400">%</span></span>
+                  <span className="text-2xl font-display font-medium text-zinc-900 mt-1 block font-bold">{totalSignedUp ? ((completedProfileCount / totalSignedUp) * 100).toFixed(1) : '0.0'}<span className="text-xs text-zinc-400">%</span></span>
                 </div>
                 <div className="mt-4 pt-2 border-t border-slate-100 text-[10px] text-zinc-500">
                   共计 <span className="font-semibold text-zinc-700">{completedProfileCount}</span> 人生成镜像
@@ -184,7 +188,7 @@ export default function Dashboard({
                   <span className="text-2xl font-display font-medium text-zinc-900 mt-1 block font-bold">{liveActives} <span className="text-xs text-zinc-400">人</span></span>
                 </div>
                 <div className="mt-4 pt-2 border-t border-slate-100 text-[10px] text-zinc-500">
-                  <span className="text-emerald-500 font-bold">↑ 18%</span> 相对昨日上午
+                  <span className="text-emerald-500 font-bold">来自真实互动</span> 与连接记录
                 </div>
               </div>
 
@@ -197,7 +201,7 @@ export default function Dashboard({
                   <span className="text-2xl font-display font-medium text-zinc-900 mt-1 block font-bold">{connectionCount} <span className="text-xs text-zinc-400">对</span></span>
                 </div>
                 <div className="mt-4 pt-2 border-t border-slate-100 text-[10px] text-zinc-500">
-                  <span className="text-emerald-500 font-bold">新增 +32 对</span> 刚才
+                  <span className="text-emerald-500 font-bold">想认识 {dashboardStats?.overview.wantToMeetCount ?? 0}</span> 人次
                 </div>
               </div>
 
@@ -220,10 +224,10 @@ export default function Dashboard({
                     <MessageSquare className="h-5 w-5 text-amber-600" />
                   </div>
                   <span className="text-zinc-400 block text-[10px] uppercase font-mono font-bold">会后满意度</span>
-                  <span className="text-2xl font-display font-medium text-zinc-900 mt-1 block font-bold">4.82 <span className="text-xs text-zinc-400">/ 5</span></span>
+                  <span className="text-2xl font-display font-medium text-zinc-900 mt-1 block font-bold">{dashboardStats?.overview.satisfactionAverage ?? 0} <span className="text-xs text-zinc-400">/ 5</span></span>
                 </div>
                 <div className="mt-4 pt-2 border-t border-slate-100 text-[10px] text-zinc-500">
-                  来自 410 份会中回声反馈
+                  来自 seed 反馈样本
                 </div>
               </div>
             </div>
@@ -452,12 +456,14 @@ export default function Dashboard({
                     近期共振最高社交标签
                   </h3>
                   <div className="flex flex-wrap gap-2 pt-1 font-mono text-xs">
-                    <span className="bg-purple-50 text-purple-700 font-medium py-1 px-3 rounded-full border border-purple-100"># AI 健康 (85对共振)</span>
-                    <span className="bg-indigo-50 text-indigo-700 font-medium py-1 px-3 rounded-full border border-indigo-100"># 行为设计 (72对共振)</span>
-                    <span className="bg-sky-50 text-sky-700 font-medium py-1 px-3 rounded-full border border-sky-100"># 数字化转型 (64对共振)</span>
-                    <span className="bg-emerald-50 text-emerald-700 font-medium py-1 px-3 rounded-full border border-emerald-100"># 触觉镜面交互 (58对共振)</span>
-                    <span className="bg-rose-50 text-rose-700 font-medium py-1 px-3 rounded-full border border-rose-100"># 社区营造 (43对共振)</span>
-                    <span className="bg-zinc-100 text-zinc-600 font-medium py-1 px-3 rounded-full"># 认知负荷管理</span>
+                    {Object.entries(dashboardStats?.profileDistribution.interestTags ?? {})
+                      .sort((a, b) => b[1] - a[1])
+                      .slice(0, 6)
+                      .map(([tag, count]) => (
+                        <span key={tag} className="bg-indigo-50 text-indigo-700 font-medium py-1 px-3 rounded-full border border-indigo-100">
+                          # {tag} ({count}人)
+                        </span>
+                      ))}
                   </div>
                 </div>
 

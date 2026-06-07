@@ -22,6 +22,7 @@ import {
 import StateController from './components/StateController';
 import MiniProgram from './components/MiniProgram';
 import Dashboard from './components/Dashboard';
+import { DashboardStats, welcomeApi } from './services/api';
 
 interface Toast {
   id: string;
@@ -33,13 +34,15 @@ export default function App() {
   const [participants, setParticipants] = useState<Participant[]>(INITIAL_PARTICIPANTS);
   const [myProfile, setMyProfile] = useState<Participant>(INITIAL_MY_PROFILE);
   const [logs, setLogs] = useState<ActivityLog[]>(MOCK_ACTIVITY_LOGS);
-  const [agenda] = useState<PosterSection[]>(MOCK_AGENDA_SECTIONS);
+  const [agenda, setAgenda] = useState<PosterSection[]>(MOCK_AGENDA_SECTIONS);
   
   // New States for requested features
   const [heatmapAreas, setHeatmapAreas] = useState<HeatmapArea[]>(MOCK_HEATMAP_AREAS);
   const [forumPosts, setForumPosts] = useState<ForumPost[]>(MOCK_FORUM_POSTS);
   const [exhibitItems, setExhibitItems] = useState<ExhibitItem[]>(MOCK_EXHIBIT_ITEMS);
   const [resonanceCohorts, setResonanceCohorts] = useState<ResonanceCohort[]>(MOCK_RESONANCE_COHORTS);
+  const [dashboardStats, setDashboardStats] = useState<DashboardStats | null>(null);
+  const [apiError, setApiError] = useState<string | null>(null);
   
   // Simulation states controlled by StateController
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -72,6 +75,35 @@ export default function App() {
       setToasts(prev => prev.filter(t => t.id !== id));
     }, 4500);
   };
+
+  useEffect(() => {
+    let isMounted = true;
+    setIsLoading(true);
+    welcomeApi.bootstrap()
+      .then((data) => {
+        if (!isMounted) return;
+        setMyProfile(data.myProfile);
+        setParticipants(data.participants);
+        setAgenda(data.agenda);
+        setForumPosts(data.forumPosts);
+        setResonanceCohorts(data.resonanceCohorts);
+        setDashboardStats(data.dashboardStats);
+        setApiError(null);
+        addToast('已连接 Welcome MVP API，核心数据来自后端。', 'success');
+      })
+      .catch((error) => {
+        if (!isMounted) return;
+        const message = error instanceof Error ? error.message : 'API 暂时不可用';
+        setApiError(message);
+        addToast(`后端暂不可用，已切换为本地演示数据：${message}`, 'error');
+      })
+      .finally(() => {
+        if (isMounted) setIsLoading(false);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // State trigger actions
   const triggerLoading = () => {
@@ -302,6 +334,8 @@ export default function App() {
                 logs={logs}
                 agenda={agenda}
                 onTriggerToast={addToast}
+                dashboardStats={dashboardStats}
+                apiError={apiError}
                 heatmapAreas={heatmapAreas}
                 setHeatmapAreas={setHeatmapAreas}
                 forumPosts={forumPosts}
